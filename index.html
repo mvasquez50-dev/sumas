@@ -1,0 +1,950 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fiesta de Sumas - 1.º de Primaria</title>
+  <!-- Tailwind CSS para diseño responsivo y fluido -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tipografía redondeada, grande y amigable para niños de 6 años -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    /* Estilo general alegre y sin desbordamiento horizontal */
+    body {
+      font-family: 'Fredoka', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(135deg, #fef9c3 0%, #e0f2fe 48%, #fce7f3 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Botones burbuja con relieve táctil */
+    .btn-bubbly {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+      box-shadow: 0 6px 0 rgba(15, 23, 42, 0.16);
+    }
+    .btn-bubbly:hover:not(:disabled) {
+      filter: brightness(1.04);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 0 rgba(15, 23, 42, 0.16);
+    }
+    .btn-bubbly:active:not(:disabled) {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(15, 23, 42, 0.16);
+    }
+    .btn-bubbly:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* Fichas movibles grandes y fáciles de atrapar con dedo o ratón */
+    .movable-item {
+      touch-action: none;
+      cursor: grab;
+      animation: wiggleIdle 2.2s ease-in-out infinite;
+      transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.18s ease;
+    }
+    .movable-item:hover {
+      animation-play-state: paused;
+      transform: scale(1.1) rotate(-3deg);
+    }
+    .movable-item:active {
+      animation-play-state: paused;
+      cursor: grabbing;
+    }
+
+    @keyframes wiggleIdle {
+      0%, 100% { transform: translateY(0) rotate(-3deg); }
+      50% { transform: translateY(-5px) rotate(3deg); }
+    }
+    .movable-item:hover {
+      transform: scale(1.1) rotate(-3deg);
+    }
+    .movable-item:active {
+      cursor: grabbing;
+    }
+
+    /* Clon flotante durante el arrastre táctil o de ratón */
+    .drag-ghost {
+      position: fixed;
+      z-index: 60;
+      pointer-events: none;
+      transform: translate(-50%, -50%) scale(1.22) rotate(6deg);
+      filter: drop-shadow(0 12px 14px rgba(15, 23, 42, 0.25));
+    }
+
+    /* Resaltado de la canasta cuando un objeto pasa por encima */
+    .basket-active {
+      transform: scale(1.02);
+      border-color: #ec4899 !important;
+      background-color: #fdf2f8 !important;
+      box-shadow: 0 0 0 6px rgba(236, 72, 153, 0.2);
+    }
+
+    /* Animación de rebote cuando entra un objeto a la canasta */
+    @keyframes dropPop {
+      0% { transform: scale(0.45) translateY(-16px); opacity: 0.4; }
+      65% { transform: scale(1.16) translateY(2px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    .animate-drop-pop {
+      animation: dropPop 0.32s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Animación suave de flotación para adornos */
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-7px); }
+    }
+    .animate-float {
+      animation: floatSlow 2.8s ease-in-out infinite;
+    }
+
+    /* Sacudida amable cuando la respuesta no es correcta */
+    @keyframes gentleWiggle {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px) rotate(-1deg); }
+      40% { transform: translateX(7px) rotate(1deg); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    .animate-gentle-wiggle {
+      animation: gentleWiggle 0.45s ease-in-out;
+    }
+
+    /* Lienzo de confeti superpuesto */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 50;
+    }
+  </style>
+</head>
+<body class="text-slate-800 flex flex-col items-center justify-between p-3 sm:p-5">
+  <!-- Lienzo responsivo para celebrar con confeti -->
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <!-- Encabezado con identidad visual y botón de sonido -->
+  <header class="w-full max-w-4xl flex items-center justify-between gap-3 mb-3 z-10">
+    <div class="flex items-center gap-2.5 sm:gap-3 bg-white/95 px-4 py-2 rounded-3xl shadow-md border-3 border-amber-300">
+      <span class="text-3xl sm:text-4xl animate-float" aria-hidden="true">🧺</span>
+      <div>
+        <h1 class="text-lg sm:text-2xl font-bold text-pink-600 leading-tight">Fiesta de Sumas</h1>
+        <p class="text-xs sm:text-sm font-semibold text-sky-700">1.º de Primaria • ¡Junta y cuenta!</p>
+      </div>
+    </div>
+
+    <button
+      id="sound-toggle-btn"
+      type="button"
+      aria-label="Activar o silenciar sonido y voz"
+      class="btn-bubbly flex items-center gap-2 bg-white text-purple-700 border-2 border-purple-200 font-bold px-4 py-2.5 rounded-3xl text-sm sm:text-base cursor-pointer"
+    >
+      <span id="sound-icon" class="text-xl" aria-hidden="true">🔊</span>
+      <span id="sound-label" class="hidden sm:inline">Sonido activo</span>
+    </button>
+  </header>
+
+  <!-- Área principal de pantallas -->
+  <main class="w-full max-w-4xl flex-1 flex items-center justify-center z-10">
+    <!-- ==================== 1. PANTALLA DE BIENVENIDA ==================== -->
+    <section
+      id="welcome-screen"
+      class="w-full bg-white/95 rounded-[2rem] shadow-xl border-4 border-pink-300 p-6 sm:p-10 text-center"
+    >
+      <div class="flex justify-center gap-4 text-5xl sm:text-6xl mb-3" aria-hidden="true">
+        <span class="animate-float">🍎</span>
+        <span class="animate-float" style="animation-delay: 0.35s;">⭐</span>
+        <span class="animate-float" style="animation-delay: 0.7s;">🐥</span>
+      </div>
+
+      <h2 class="text-3xl sm:text-5xl font-bold text-purple-700 mb-3">
+        ¡Vamos a jugar con las sumas!
+      </h2>
+      <p class="text-base sm:text-xl text-slate-600 max-w-xl mx-auto mb-6 leading-relaxed">
+        Arrastra o toca las frutas, estrellas y animalitos para meterlos en la
+        <strong class="text-pink-600">canasta contadora</strong>. ¡Cada vez que entre uno lo contaremos juntos!
+      </p>
+
+      <div class="max-w-md mx-auto space-y-4">
+        <div class="text-left">
+          <label for="kid-name-input" class="block text-base sm:text-lg font-bold text-sky-700 mb-2 text-center">
+            ¿Cómo te llamas? (opcional)
+          </label>
+          <input
+            id="kid-name-input"
+            type="text"
+            maxlength="20"
+            placeholder="Escribe tu nombre..."
+            class="w-full text-xl sm:text-2xl font-bold text-center text-purple-800 bg-sky-50 border-4 border-sky-300 focus:border-pink-400 focus:outline-none rounded-3xl px-4 py-3 select-text"
+            style="user-select: text; -webkit-user-select: text;"
+          />
+        </div>
+
+        <button
+          id="start-btn"
+          type="button"
+          class="btn-bubbly w-full bg-gradient-to-r from-emerald-400 to-teal-500 text-white text-2xl sm:text-3xl font-bold py-4 px-6 rounded-3xl border-2 border-emerald-600 cursor-pointer"
+        >
+          ¡Empezar a sumar! 🎉
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 2. PANTALLA DEL JUEGO ==================== -->
+    <section
+      id="game-screen"
+      class="hidden w-full bg-white/95 rounded-[2rem] shadow-xl border-4 border-sky-300 p-4 sm:p-7"
+    >
+      <!-- Fila superior: saludo, progreso y estrellas ganadas -->
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <p id="player-greeting" class="text-base sm:text-xl font-bold text-purple-700">
+          ¡Tú puedes!
+        </p>
+        <div class="flex items-center gap-2">
+          <span
+            id="round-badge"
+            class="text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-full bg-sky-100 text-sky-800 border-2 border-sky-300"
+          >
+            Suma 1 de 5
+          </span>
+          <span
+            id="stars-badge"
+            class="text-xs sm:text-sm font-bold px-3.5 py-1.5 rounded-full bg-amber-100 text-amber-800 border-2 border-amber-300"
+          >
+            ⭐ 0
+          </span>
+        </div>
+      </div>
+
+      <!-- Barra visual de progreso -->
+      <div class="w-full h-4 bg-slate-200 rounded-full overflow-hidden p-0.5 mb-4 border border-slate-300">
+        <div
+          id="progress-bar"
+          class="h-full rounded-full bg-gradient-to-r from-amber-400 via-pink-400 to-purple-500 transition-all duration-500"
+          style="width: 20%;"
+        ></div>
+      </div>
+
+      <!-- Operación matemática grande -->
+      <div class="text-center mb-4">
+        <p id="challenge-story" class="text-sm sm:text-lg font-bold text-slate-600 mb-1"></p>
+        <div
+          id="equation-banner"
+          class="inline-flex items-center justify-center gap-2 sm:gap-4 bg-gradient-to-r from-amber-100 via-white to-sky-100 border-4 border-amber-300 rounded-3xl px-5 sm:px-8 py-2 text-4xl sm:text-5xl font-bold shadow-sm"
+        >
+          <span id="left-num" class="text-rose-500">1</span>
+          <span class="text-purple-600">+</span>
+          <span id="right-num" class="text-sky-600">1</span>
+          <span class="text-purple-600">=</span>
+          <span id="result-slot" class="text-emerald-600 min-w-[1.3ch]">?</span>
+        </div>
+      </div>
+
+      <!-- Zona de los dos grupos de objetos movibles -->
+      <div class="grid grid-cols-1 sm:grid-cols-[1fr_auto_1fr] items-center gap-3 mb-4">
+        <!-- Grupo A (primer sumando) -->
+        <div class="bg-rose-50 border-4 border-rose-200 rounded-3xl p-3 sm:p-4 text-center min-h-[112px] flex flex-col justify-between">
+          <p class="text-xs sm:text-sm font-bold text-rose-700 mb-2">
+            Grupo 1 (<span id="left-remaining">1</span> por mover)
+          </p>
+          <div id="left-group" class="flex flex-wrap items-center justify-center gap-2.5 min-h-[60px]"></div>
+        </div>
+
+        <!-- Signo + central -->
+        <div class="text-center text-3xl sm:text-4xl font-bold text-purple-500 leading-none" aria-hidden="true">
+          +
+        </div>
+
+        <!-- Grupo B (segundo sumando) -->
+        <div class="bg-sky-50 border-4 border-sky-200 rounded-3xl p-3 sm:p-4 text-center min-h-[112px] flex flex-col justify-between">
+          <p class="text-xs sm:text-sm font-bold text-sky-700 mb-2">
+            Grupo 2 (<span id="right-remaining">1</span> por mover)
+          </p>
+          <div id="right-group" class="flex flex-wrap items-center justify-center gap-2.5 min-h-[60px]"></div>
+        </div>
+      </div>
+
+      <!-- Canasta contadora interactiva (destino de arrastre o toque) -->
+      <div
+        id="basket-dropzone"
+        class="relative bg-amber-50/90 border-4 border-dashed border-amber-400 rounded-[2rem] p-4 sm:p-5 mb-4 transition-all min-h-[145px] flex flex-col justify-between"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <div class="flex items-center gap-2">
+            <!-- Ilustración SVG amigable de canasta -->
+            <svg class="w-9 h-9 sm:w-10 sm:h-10 shrink-0" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <path d="M16 28C16 16 48 16 48 28" stroke="#b45309" stroke-width="5" stroke-linecap="round" />
+              <path d="M10 28H54L48 54C47.3 56.8 44.8 58 42 58H22C19.2 58 16.7 56.8 16 54L10 28Z" fill="#f59e0b" stroke="#b45309" stroke-width="4" stroke-linejoin="round" />
+              <path d="M18 38H46M20 47H44" stroke="#fef3c7" stroke-width="3" stroke-linecap="round" />
+            </svg>
+            <div>
+              <p class="text-sm sm:text-base font-bold text-amber-900">
+                Canasta contadora
+              </p>
+              <p class="text-xs sm:text-sm font-semibold text-amber-700">
+                Arrastra o toca cada figura para juntarlas aquí
+              </p>
+            </div>
+          </div>
+
+          <!-- Contador gigante en vivo -->
+          <div class="flex items-center gap-2">
+            <span class="text-xs sm:text-sm font-bold text-amber-800">Hay:</span>
+            <span
+              id="basket-counter"
+              class="inline-flex items-center justify-center min-w-[2.6rem] h-11 px-3 rounded-2xl bg-pink-500 text-white text-2xl sm:text-3xl font-bold shadow"
+            >
+              0
+            </span>
+          </div>
+        </div>
+
+        <!-- Objetos ya colocados dentro de la canasta con su número (1, 2, 3...) -->
+        <div
+          id="basket-items"
+        <!-- Botón auxiliar para meter todos rápido o reiniciar el conteo -->
+        <div class="flex flex-wrap justify-end gap-2 mt-1">
+          <button
+            id="reset-basket-btn"
+            type="button"
+            class="text-xs sm:text-sm font-bold text-amber-800 bg-amber-200 hover:bg-amber-300 px-3 py-1.5 rounded-2xl border border-amber-400 cursor-pointer transition"
+          >
+            Sacar de la canasta ↩️
+          </button>
+          <button
+            id="move-all-btn"
+            type="button"
+            class="text-xs sm:text-sm font-bold text-purple-700 bg-purple-100 hover:bg-purple-200 px-3 py-1.5 rounded-2xl border border-purple-300 cursor-pointer transition"
+          >
+            Juntar todos rápido ✨
+          </button>
+        </div>
+      </div>
+
+      <!-- Opciones numéricas grandes para elegir la respuesta -->
+      <div class="mb-4">
+        <p class="text-center text-sm sm:text-lg font-bold text-slate-700 mb-2.5">
+          ¿Cuántos hay en total? Toca el número correcto:
+        </p>
+        <div id="answer-options" class="grid grid-cols-4 gap-3 max-w-lg mx-auto"></div>
+      </div>
+
+      <!-- Mensaje de retroalimentación alegre -->
+      <div
+        id="feedback-banner"
+        class="hidden rounded-3xl p-4 border-4 text-center font-bold text-lg sm:text-2xl mb-4"
+        role="status"
+        aria-live="polite"
+      ></div>
+
+      <!-- Botón para pasar a la siguiente suma -->
+      <div class="flex justify-center">
+        <button
+          id="next-round-btn"
+          type="button"
+          class="hidden btn-bubbly bg-gradient-to-r from-pink-500 to-purple-500 text-white text-xl sm:text-2xl font-bold px-8 py-3.5 rounded-3xl border-2 border-purple-700 cursor-pointer"
+        >
+          Siguiente suma ➜
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== 3. PANTALLA FINAL DE FELICITACIÓN ==================== -->
+    <section
+      id="final-screen"
+      class="hidden w-full bg-white/95 rounded-[2rem] shadow-xl border-4 border-emerald-300 p-6 sm:p-10 text-center"
+    >
+      <div class="text-6xl sm:text-7xl mb-2 animate-float" aria-hidden="true">🏆</div>
+      <h2 id="final-title" class="text-3xl sm:text-5xl font-bold text-purple-700 mb-2">
+        ¡Lo lograste!
+      </h2>
+      <p id="final-message" class="text-base sm:text-xl text-slate-600 mb-5"></p>
+
+      <div id="final-stars" class="flex justify-center gap-2 sm:gap-3 text-4xl sm:text-5xl mb-5"></div>
+
+      <div class="inline-block bg-gradient-to-r from-amber-100 to-pink-100 border-4 border-amber-300 rounded-3xl px-8 py-4 mb-6">
+        <p class="text-xs sm:text-sm font-bold uppercase text-amber-800">Tu puntuación</p>
+        <p id="final-score" class="text-4xl sm:text-5xl font-bold text-pink-600">5 de 5</p>
+      </div>
+
+      <div>
+        <button
+          id="play-again-btn"
+          type="button"
+          class="btn-bubbly bg-gradient-to-r from-emerald-400 to-sky-500 text-white text-2xl sm:text-3xl font-bold px-9 py-4 rounded-3xl border-2 border-emerald-600 cursor-pointer"
+        >
+          Volver a jugar 🔄
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="w-full text-center text-xs sm:text-sm font-semibold text-slate-500 mt-3 z-10">
+    Aprende sumas jugando • 1.º de Primaria 🌈
+  </footer>
+
+  <script>
+    /* =========================================================================
+       1. SONIDOS ALEGRES (Web Audio API) Y CONTEO EN VOZ ALTA (SpeechSynthesis)
+       ========================================================================= */
+    const AudioHelper = {
+      ctx: null,
+      enabled: true,
+
+      ensureContext() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        } catch (err) {
+          console.warn('Web Audio API no disponible:', err);
+        }
+      },
+
+      tone(freq, delay, duration, type = 'triangle', volume = 0.16) {
+        if (!this.enabled) return;
+        this.ensureContext();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(volume, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      },
+
+      // Tono juguetón que sube suavemente conforme aumenta el conteo en la canasta
+      playCountPop(countNumber) {
+        const scale = [392, 440, 493.88, 523.25, 587.33, 659.25, 698.46, 783.99, 880, 1046.5];
+        const freq = scale[(countNumber - 1) % scale.length];
+        this.tone(freq, 0, 0.15, 'triangle', 0.18);
+        this.speakNumber(countNumber);
+      },
+
+      // Dice el número en español si el navegador soporta síntesis de voz
+      speakNumber(num) {
+        if (!this.enabled) return;
+        try {
+          if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance(String(num));
+            utter.lang = 'es-ES';
+            utter.rate = 1.08;
+            utter.pitch = 1.22;
+            window.speechSynthesis.speak(utter);
+          }
+        } catch (err) {
+          console.warn('Síntesis de voz no disponible:', err);
+        }
+      },
+
+      playCorrect() {
+        this.tone(523.25, 0.0, 0.14, 'triangle', 0.18);
+        this.tone(659.25, 0.1, 0.14, 'triangle', 0.18);
+        this.tone(783.99, 0.2, 0.16, 'triangle', 0.19);
+        this.tone(1046.5, 0.32, 0.34, 'sine', 0.21);
+      },
+
+      playGentleError() {
+        this.tone(330, 0.0, 0.16, 'sine', 0.13);
+        this.tone(277.18, 0.14, 0.24, 'sine', 0.12);
+      },
+
+      playFanfare() {
+        this.tone(523.25, 0.0, 0.13, 'triangle', 0.18);
+        this.tone(659.25, 0.12, 0.13, 'triangle', 0.18);
+        this.tone(783.99, 0.24, 0.13, 'triangle', 0.18);
+        this.tone(1046.5, 0.38, 0.5, 'triangle', 0.22);
+      }
+    };
+
+    /* =========================================================================
+       2. CONFETI FESTIVO EN CANVAS RESPONSIVO
+       ========================================================================= */
+    const confettiCanvas = document.getElementById('confetti-canvas');
+    const confettiCtx = confettiCanvas.getContext('2d');
+    let confetti = [];
+    let confettiRaf = null;
+
+    function resizeConfetti() {
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+    }
+
+    function launchConfetti(amount = 75) {
+      resizeConfetti();
+      const palette = ['#fb7185', '#fbbf24', '#34d399', '#38bdf8', '#c084fc', '#f472b6'];
+      for (let i = 0; i < amount; i++) {
+        confetti.push({
+          x: Math.random() * confettiCanvas.width,
+          y: -12 - Math.random() * 70,
+          w: 9 + Math.random() * 8,
+          h: 6 + Math.random() * 7,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          vx: (Math.random() - 0.5) * 4.2,
+          vy: 2.8 + Math.random() * 4.4,
+          rot: Math.random() * 360,
+          spin: (Math.random() - 0.5) * 10
+        });
+      }
+      if (!confettiRaf) tickConfetti();
+    }
+
+    function tickConfetti() {
+      confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      confetti.forEach((p) => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.spin;
+        confettiCtx.save();
+        confettiCtx.translate(p.x, p.y);
+        confettiCtx.rotate((p.rot * Math.PI) / 180);
+        confettiCtx.fillStyle = p.color;
+        confettiCtx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        confettiCtx.restore();
+      });
+      confetti = confetti.filter((p) => p.y < confettiCanvas.height + 24);
+      if (confetti.length > 0) {
+        confettiRaf = requestAnimationFrame(tickConfetti);
+      } else {
+        confettiRaf = null;
+        confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+      }
+    }
+
+    /* =========================================================================
+       3. LOS 5 EJERCICIOS PROGRESIVOS (RESULTADOS DEL 2 AL 10)
+       ========================================================================= */
+    const ROUNDS = [
+      {
+        a: 1,
+        b: 1,
+        emoji: '🍎',
+        itemName: 'manzanas',
+        story: 'Junta 1 manzana roja y 1 manzana más en la canasta:',
+        options: [2, 3, 4, 5]
+      },
+      {
+        a: 2,
+        b: 2,
+        emoji: '⭐',
+        itemName: 'estrellas',
+        story: 'Mete 2 estrellas brillantes y luego otras 2 estrellas:',
+        options: [3, 4, 5, 6]
+      },
+      {
+        a: 3,
+        b: 2,
+        emoji: '🐥',
+        itemName: 'pollitos',
+        story: 'Reúne 3 pollitos amarillos con 2 pollitos amigos:',
+        options: [4, 5, 6, 7]
+      },
+      {
+        a: 4,
+        b: 3,
+        emoji: '🍓',
+        itemName: 'fresas',
+        story: 'Guarda 4 fresas dulces y después 3 fresas más:',
+        options: [5, 6, 7, 8]
+      },
+      {
+        a: 6,
+        b: 4,
+        emoji: '🐸',
+        itemName: 'ranitas',
+        story: '¡Último reto! Junta 6 ranitas saltarinas y 4 ranitas más:',
+        options: [8, 9, 10, 7]
+      }
+    ];
+
+    /* =========================================================================
+       4. ESTADO Y REFERENCIAS AL DOM
+       ========================================================================= */
+    const state = {
+      name: '',
+      roundIndex: 0,
+      score: 0,
+      firstTry: true,
+      solved: false,
+      basketCount: 0
+    };
+
+    const welcomeScreen = document.getElementById('welcome-screen');
+    const gameScreen = document.getElementById('game-screen');
+    const finalScreen = document.getElementById('final-screen');
+
+    const kidNameInput = document.getElementById('kid-name-input');
+    const startBtn = document.getElementById('start-btn');
+    const soundToggleBtn = document.getElementById('sound-toggle-btn');
+    const soundIcon = document.getElementById('sound-icon');
+    const soundLabel = document.getElementById('sound-label');
+
+    const playerGreeting = document.getElementById('player-greeting');
+    const roundBadge = document.getElementById('round-badge');
+    const starsBadge = document.getElementById('stars-badge');
+    const progressBar = document.getElementById('progress-bar');
+
+    const challengeStory = document.getElementById('challenge-story');
+    const leftNum = document.getElementById('left-num');
+    const rightNum = document.getElementById('right-num');
+    const resultSlot = document.getElementById('result-slot');
+
+    const leftRemaining = document.getElementById('left-remaining');
+    const rightRemaining = document.getElementById('right-remaining');
+    const leftGroup = document.getElementById('left-group');
+    const rightGroup = document.getElementById('right-group');
+
+    const basketDropzone = document.getElementById('basket-dropzone');
+    const basketCounter = document.getElementById('basket-counter');
+    const basketItems = document.getElementById('basket-items');
+    const basketEmptyMsg = document.getElementById('basket-empty-msg');
+    const resetBasketBtn = document.getElementById('reset-basket-btn');
+    const moveAllBtn = document.getElementById('move-all-btn');
+
+    const answerOptions = document.getElementById('answer-options');
+    const feedbackBanner = document.getElementById('feedback-banner');
+    const nextRoundBtn = document.getElementById('next-round-btn');
+
+    const finalTitle = document.getElementById('final-title');
+    const finalMessage = document.getElementById('final-message');
+    const finalStars = document.getElementById('final-stars');
+    const finalScore = document.getElementById('final-score');
+    const playAgainBtn = document.getElementById('play-again-btn');
+
+    /* =========================================================================
+       5. INTERACCIÓN DE ARRASTRAR Y SOLTAR + TOQUE DIRECTO HACIA LA CANASTA
+       ========================================================================= */
+    function isInsideBasket(clientX, clientY) {
+      const rect = basketDropzone.getBoundingClientRect();
+      return (
+        clientX >= rect.left - 18 &&
+        clientX <= rect.right + 18 &&
+        clientY >= rect.top - 18 &&
+        clientY <= rect.bottom + 18
+      );
+    }
+
+    function updateRemainingCounters() {
+      const leftLeft = leftGroup.querySelectorAll('.movable-item').length;
+      const rightLeft = rightGroup.querySelectorAll('.movable-item').length;
+      leftRemaining.textContent = String(leftLeft);
+      rightRemaining.textContent = String(rightLeft);
+      moveAllBtn.disabled = leftLeft === 0 && rightLeft === 0;
+      resetBasketBtn.disabled = state.basketCount === 0 || state.solved;
+    }
+
+    function addItemToBasket(tokenEl, emoji, side) {
+      if (!tokenEl || !tokenEl.parentElement) return;
+      tokenEl.remove();
+
+      state.basketCount += 1;
+      basketCounter.textContent = String(state.basketCount);
+      basketEmptyMsg.classList.add('hidden');
+
+      const badge = document.createElement('div');
+      badge.className =
+        'animate-drop-pop relative flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border-3 shadow-sm ' +
+        (side === 'left'
+          ? 'bg-rose-100 border-rose-300'
+          : 'bg-sky-100 border-sky-300');
+
+      const symbol = document.createElement('span');
+      symbol.className = 'text-3xl sm:text-4xl leading-none';
+      symbol.textContent = emoji;
+
+      const countPill = document.createElement('span');
+      countPill.className =
+        'absolute -top-2 -right-2 min-w-[1.45rem] h-6 px-1 rounded-full bg-purple-600 text-white text-xs font-bold flex items-center justify-center shadow';
+      countPill.textContent = String(state.basketCount);
+
+      badge.appendChild(symbol);
+      badge.appendChild(countPill);
+      basketItems.appendChild(badge);
+
+      AudioHelper.playCountPop(state.basketCount);
+      updateRemainingCounters();
+    }
+
+    function createMovableToken(emoji, side, labelText) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.setAttribute('aria-label', `${labelText}. Toca o arrastra a la canasta`);
+      btn.className =
+        'movable-item flex items-center justify-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white border-3 shadow-md text-3xl sm:text-4xl ' +
+        (side === 'left' ? 'border-rose-300' : 'border-sky-300');
+      btn.textContent = emoji;
+
+      // Soporte unificado con Pointer Events (ratón, dedo y lápiz táctil)
+      btn.addEventListener('pointerdown', (e) => {
+        if (state.solved) return;
+        e.preventDefault();
+        AudioHelper.ensureContext();
+
+        const startX = e.clientX;
+        const startY = e.clientY;
+        let moved = false;
+
+        const ghost = document.createElement('div');
+        ghost.className = 'drag-ghost text-5xl sm:text-6xl';
+        ghost.textContent = emoji;
+        ghost.style.left = `${startX}px`;
+        ghost.style.top = `${startY}px`;
+        document.body.appendChild(ghost);
+        btn.style.opacity = '0.35';
+
+        const onPointerMove = (moveEvent) => {
+          const dx = moveEvent.clientX - startX;
+          const dy = moveEvent.clientY - startY;
+          if (Math.hypot(dx, dy) > 8) moved = true;
+          ghost.style.left = `${moveEvent.clientX}px`;
+          ghost.style.top = `${moveEvent.clientY}px`;
+
+          if (isInsideBasket(moveEvent.clientX, moveEvent.clientY)) {
+            basketDropzone.classList.add('basket-active');
+          } else {
+            basketDropzone.classList.remove('basket-active');
+          }
+        };
+
+        const cleanup = () => {
+          window.removeEventListener('pointermove', onPointerMove);
+          window.removeEventListener('pointerup', onPointerUp);
+          window.removeEventListener('pointercancel', onPointerUp);
+          ghost.remove();
+          basketDropzone.classList.remove('basket-active');
+          if (btn.parentElement) btn.style.opacity = '1';
+        };
+
+        const onPointerUp = (upEvent) => {
+          const droppedInBasket = isInsideBasket(upEvent.clientX, upEvent.clientY);
+          cleanup();
+          // Si se soltó dentro de la canasta o fue un toque rápido, entra a la canasta
+          if (droppedInBasket || !moved) {
+            addItemToBasket(btn, emoji, side);
+          }
+        };
+
+        window.addEventListener('pointermove', onPointerMove);
+        window.addEventListener('pointerup', onPointerUp);
+        window.addEventListener('pointercancel', onPointerUp);
+      });
+
+      return btn;
+    }
+
+    /* =========================================================================
+       6. CARGA DE RONDAS Y COMPROBACIÓN DE RESPUESTAS
+       ========================================================================= */
+    function displayNameOrDefault() {
+      return state.name ? state.name : 'campeón';
+    }
+
+    function loadRound(idx) {
+      const round = ROUNDS[idx];
+      state.firstTry = true;
+      state.solved = false;
+      state.basketCount = 0;
+
+      playerGreeting.textContent = `¡Vamos, ${displayNameOrDefault()}! 🌟`;
+      roundBadge.textContent = `Suma ${idx + 1} de ${ROUNDS.length}`;
+      starsBadge.textContent = `⭐ ${state.score}`;
+      progressBar.style.width = `${((idx + 1) / ROUNDS.length) * 100}%`;
+
+      challengeStory.textContent = round.story;
+      leftNum.textContent = String(round.a);
+      rightNum.textContent = String(round.b);
+      resultSlot.textContent = '?';
+
+      leftGroup.innerHTML = '';
+      rightGroup.innerHTML = '';
+      for (let i = 0; i < round.a; i++) {
+        leftGroup.appendChild(createMovableToken(round.emoji, 'left', round.itemName));
+      }
+      for (let i = 0; i < round.b; i++) {
+        rightGroup.appendChild(createMovableToken(round.emoji, 'right', round.itemName));
+      }
+
+      basketCounter.textContent = '0';
+      basketItems.innerHTML = '';
+      basketItems.appendChild(basketEmptyMsg);
+      basketEmptyMsg.classList.remove('hidden');
+      updateRemainingCounters();
+
+      feedbackBanner.classList.add('hidden');
+      nextRoundBtn.classList.add('hidden');
+
+      answerOptions.innerHTML = '';
+      const optionColors = [
+        'bg-amber-200 border-amber-400 text-amber-950',
+        'bg-sky-200 border-sky-400 text-sky-950',
+        'bg-pink-200 border-pink-400 text-pink-950',
+        'bg-emerald-200 border-emerald-400 text-emerald-950'
+      ];
+
+      round.options.forEach((opt, i) => {
+        const optBtn = document.createElement('button');
+        optBtn.type = 'button';
+        optBtn.textContent = String(opt);
+        optBtn.className = `btn-bubbly py-3.5 sm:py-4 rounded-3xl border-3 text-3xl sm:text-4xl font-bold cursor-pointer ${optionColors[i % optionColors.length]}`;
+        optBtn.addEventListener('click', () => handleAnswerChoice(opt, optBtn));
+        answerOptions.appendChild(optBtn);
+      });
+    }
+
+    function handleAnswerChoice(chosen, btnEl) {
+      if (state.solved) return;
+      const round = ROUNDS[state.roundIndex];
+      const total = round.a + round.b;
+
+      if (chosen === total) {
+        state.solved = true;
+        if (state.firstTry) {
+          state.score += 1;
+        }
+        resultSlot.textContent = String(total);
+        starsBadge.textContent = `⭐ ${state.score}`;
+
+        answerOptions.querySelectorAll('button').forEach((b) => (b.disabled = true));
+        moveAllBtn.disabled = true;
+
+        AudioHelper.playCorrect();
+        launchConfetti(80);
+
+        feedbackBanner.className =
+          'rounded-3xl p-4 border-4 text-center font-bold text-lg sm:text-2xl mb-4 bg-emerald-100 border-emerald-400 text-emerald-900';
+        feedbackBanner.textContent = `🎉 ¡Muy bien, ${displayNameOrDefault()}! ${round.a} + ${round.b} = ${total}.`;
+        feedbackBanner.classList.remove('hidden');
+
+        nextRoundBtn.textContent =
+          state.roundIndex === ROUNDS.length - 1 ? 'Ver mi premio 🏆' : 'Siguiente suma ➜';
+        nextRoundBtn.classList.remove('hidden');
+      } else {
+        state.firstTry = false;
+        AudioHelper.playGentleError();
+        btnEl.classList.remove('animate-gentle-wiggle');
+        void btnEl.offsetWidth;
+        btnEl.classList.add('animate-gentle-wiggle');
+
+        feedbackBanner.className =
+          'rounded-3xl p-4 border-4 text-center font-bold text-base sm:text-xl mb-4 bg-amber-100 border-amber-400 text-amber-900';
+        feedbackBanner.textContent = `💛 ¡Casi, ${displayNameOrDefault()}! Junta todas las figuras en la canasta y cuéntalas otra vez.`;
+        feedbackBanner.classList.remove('hidden');
+      }
+    }
+
+    function showFinalScreen() {
+      gameScreen.classList.add('hidden');
+      finalScreen.classList.remove('hidden');
+      AudioHelper.playFanfare();
+      launchConfetti(110);
+
+      const who = displayNameOrDefault();
+      finalTitle.textContent = `¡Bravo, ${who}!`;
+      finalMessage.textContent = '¡Completaste las 5 sumas moviendo y contando todas las figuras!';
+      finalScore.textContent = `${state.score} de ${ROUNDS.length}`;
+
+      finalStars.innerHTML = '';
+      for (let i = 0; i < ROUNDS.length; i++) {
+        const star = document.createElement('span');
+        star.textContent = i < state.score ? '⭐' : '🌟';
+        star.className = i < state.score ? 'text-amber-400 drop-shadow' : 'text-amber-200';
+        finalStars.appendChild(star);
+      }
+    }
+
+    /* =========================================================================
+       7. EVENTOS GENERALES
+       ========================================================================= */
+    soundToggleBtn.addEventListener('click', () => {
+      AudioHelper.enabled = !AudioHelper.enabled;
+      soundIcon.textContent = AudioHelper.enabled ? '🔊' : '🔇';
+      soundLabel.textContent = AudioHelper.enabled ? 'Sonido activo' : 'Silenciado';
+      if (AudioHelper.enabled) AudioHelper.tone(587.33, 0, 0.08, 'triangle', 0.14);
+    });
+
+    startBtn.addEventListener('click', () => {
+      AudioHelper.ensureContext();
+      state.name = kidNameInput.value.trim();
+      state.roundIndex = 0;
+      state.score = 0;
+
+      welcomeScreen.classList.add('hidden');
+      finalScreen.classList.add('hidden');
+      gameScreen.classList.remove('hidden');
+      loadRound(0);
+    });
+
+    moveAllBtn.addEventListener('click', () => {
+      if (state.solved) return;
+      const round = ROUNDS[state.roundIndex];
+      const pending = [
+        ...Array.from(leftGroup.querySelectorAll('.movable-item')).map((el) => ({ el, side: 'left' })),
+        ...Array.from(rightGroup.querySelectorAll('.movable-item')).map((el) => ({ el, side: 'right' }))
+      ];
+      pending.forEach((entry, i) => {
+        setTimeout(() => {
+          if (!state.solved && entry.el.parentElement) {
+            addItemToBasket(entry.el, round.emoji, entry.side);
+          }
+        }, i * 160);
+      });
+    });
+
+    resetBasketBtn.addEventListener('click', () => {
+      if (state.solved || state.basketCount === 0) return;
+      const round = ROUNDS[state.roundIndex];
+      state.basketCount = 0;
+      leftGroup.innerHTML = '';
+      rightGroup.innerHTML = '';
+      for (let i = 0; i < round.a; i++) {
+        leftGroup.appendChild(createMovableToken(round.emoji, 'left', round.itemName));
+      }
+      for (let i = 0; i < round.b; i++) {
+        rightGroup.appendChild(createMovableToken(round.emoji, 'right', round.itemName));
+      }
+      basketCounter.textContent = '0';
+      basketItems.innerHTML = '';
+      basketItems.appendChild(basketEmptyMsg);
+      basketEmptyMsg.classList.remove('hidden');
+      updateRemainingCounters();
+    });
+
+    playAgainBtn.addEventListener('click', () => {
+      state.roundIndex = 0;
+      state.score = 0;
+      finalScreen.classList.add('hidden');
+      gameScreen.classList.remove('hidden');
+      loadRound(0);
+    });
+
+    window.addEventListener('resize', resizeConfetti);
+
+    window.onload = function () {
+      resizeConfetti();
+    };
+  </script>
+</body>
+</html>
